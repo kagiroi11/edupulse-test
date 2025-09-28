@@ -1,31 +1,41 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import CardStats from "../components/CardStats";
 import RiskBadge from "../components/RiskBadge";
 import { AttendanceLine, RiskPie, PerformanceBars } from "../components/Charts";
 import { attendanceTrend, students, getStudentsWithAIPredictions, getStudentsWithAIPredictionsFrom, getRiskDistribution, getTotals, StudentRecord } from "../../lib/mockData";
 function getRoleFromSearch(searchParams: { role?: string }) {
-	return (searchParams.role as string) || "Admin";
+    // Return undefined if role not explicitly provided in URL
+    return searchParams.role as string | undefined;
 }
 
 export default function DashboardPage({ searchParams }: { searchParams: { role?: string } }) {
+    const urlRole = getRoleFromSearch(searchParams);
     const initialRole = typeof window !== 'undefined'
-        ? (sessionStorage.getItem('authRole') || localStorage.getItem('authRole')) || getRoleFromSearch(searchParams)
-        : getRoleFromSearch(searchParams);
-	const [role, setRole] = useState<string>(initialRole);
-	const [roleLoaded, setRoleLoaded] = useState<boolean>(false);
-	const [aiStudents, setAiStudents] = useState<StudentRecord[]>(students);
-	const [loading, setLoading] = useState(true);
+        ? (urlRole || sessionStorage.getItem('authRole') || localStorage.getItem('authRole') || "Admin")
+        : (urlRole || "Admin");
+    const [role, setRole] = useState<string>(initialRole);
+    const [roleLoaded, setRoleLoaded] = useState<boolean>(false);
+    const [aiStudents, setAiStudents] = useState<StudentRecord[]>(students);
+    const [loading, setLoading] = useState(true);
 
 	// On mount, prefer role from localStorage so navigation without ?role keeps the correct view
 	useEffect(() => {
 		try {
-			const storedRole = typeof window !== 'undefined' ? sessionStorage.getItem('authRole') || localStorage.getItem('authRole') : null;
-			if (storedRole) setRole(storedRole);
+			// If URL provides role, prioritize it and persist to sessionStorage
+			if (urlRole) {
+				if (typeof window !== 'undefined') {
+					try { sessionStorage.setItem('authRole', urlRole); } catch {}
+				}
+				setRole(urlRole);
+			} else {
+				const storedRole = typeof window !== 'undefined' ? (sessionStorage.getItem('authRole') || localStorage.getItem('authRole')) : null;
+				if (storedRole) setRole(storedRole);
+			}
 		} catch {}
 		setRoleLoaded(true);
-	}, []);
+    }, []);
 
 	useEffect(() => {
 		const loadAIPredictions = async () => {
@@ -37,7 +47,6 @@ export default function DashboardPage({ searchParams }: { searchParams: { role?:
 					const withAI = await getStudentsWithAIPredictionsFrom(teacherEntries);
 					setAiStudents(withAI);
 				} else if (role === "Student") {
-					// Load only the logged-in student's entry
 					const raw = typeof window !== 'undefined' ? localStorage.getItem('teacherStudents') : null;
 					const entries: Omit<StudentRecord, 'riskLevel' | 'aiPredicted'>[] = raw ? JSON.parse(raw) : [];
 					const authId = typeof window !== 'undefined'

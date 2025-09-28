@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LayoutDashboard, Users, FileText, LineChart, GraduationCap, BookOpen, Bell } from "lucide-react";
@@ -9,13 +9,13 @@ const navItems = [
 	{ href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
 	{ href: "/profile", label: "Profile", icon: Users },
 	{ href: "/admin/profile", label: "Profile", icon: Users },
-	{ href: "/teacher/profile", label: "Profile", icon: Users },
 	{ href: "/students", label: "Students", icon: Users },
 	{ href: "/records", label: "Records", icon: FileText },
 	{ href: "/predictions", label: "Predictions", icon: LineChart },
 	{ href: "/teachers", label: "Teachers", icon: GraduationCap },
 	{ href: "/subjects", label: "Subjects", icon: BookOpen },
 	{ href: "/alerts", label: "Alerts", icon: Bell },
+	{ href: "/ai-assistant", label: "AI Assistant", icon: BookOpen },
 ];
 
 export default function Sidebar() {
@@ -23,7 +23,7 @@ export default function Sidebar() {
 	const [open, setOpen] = useState(false);
 	const [role, setRole] = useState<string | null>(null);
 
-	React.useEffect(() => {
+	useEffect(() => {
 		try {
 			let storedRole: string | null = null;
 			if (typeof window !== 'undefined') {
@@ -37,7 +37,7 @@ export default function Sidebar() {
 
 	const filteredNavItems = navItems.filter(item => {
 		if (role === "Student") {
-			return item.href === "/dashboard" || item.href === "/profile";
+			return item.href === "/dashboard" || item.href === "/profile" || item.href === "/ai-assistant";
 		}
 		// Hide student-only Profile for non-student roles
 		if (item.href === "/profile") {
@@ -62,6 +62,10 @@ export default function Sidebar() {
 			if (item.href === "/records") return false; // remove Records for Admin
 			if (item.href === "/subjects") return false; // remove Subjects for Admin
 		}
+		// Show AI Assistant only for Students
+		if (item.href === "/ai-assistant") {
+			return role === "Student";
+		}
 		return true;
 	});
 
@@ -80,19 +84,24 @@ export default function Sidebar() {
 				{filteredNavItems.map(item => {
 					const Icon = item.icon;
 					const active = pathname?.startsWith(item.href);
+					// Preserve role context when navigating to Dashboard
+					const href = item.href === "/dashboard" && role
+						? `/dashboard?role=${encodeURIComponent(role)}`
+						: item.href;
 					return (
-						<Link key={item.href} href={item.href as any} className={`flex items-center gap-3 px-3 py-2 rounded-xl text-sm hover:bg-blue-100 ${active ? "bg-blue-200 text-blue-900" : "text-blue-800/80"}`}>
-							<Icon className="w-4 h-4" />
-							<span>{item.label}</span>
-						</Link>
+						<div key={item.href}>
+							<Link href={href as any} className={`flex items-center gap-3 px-3 py-2 rounded-xl text-sm hover:bg-blue-100 ${active ? "bg-blue-200 text-blue-900" : "text-blue-800/80"}`}>
+								<Icon className="w-4 h-4" />
+								<span>{item.label}</span>
+							</Link>
+						</div>
 					);
 				})}
 			</nav>
 			<button className="fixed bottom-4 left-4 md:hidden inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-blue-700 text-white shadow-lg" onClick={() => setOpen(v => !v)}>
 				<span>{open ? "Close" : "Menu"}</span>
+				<Bell className="w-4 h-4" />
 			</button>
 		</aside>
 	);
 }
-
-
